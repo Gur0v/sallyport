@@ -161,6 +161,8 @@ impl App {
         let mut bwrap = ["--ro-bind", &exe, INSIDE, "--symlink", "/.flatpak-info", &marker]
             .map(String::from)
             .to_vec();
+        // GLib reads bubblejail's empty /.flatpak-info as "no network", so have it look for itself.
+        bwrap.extend(["--setenv", "GIO_USE_NETWORK_MONITOR", "netlink"].map(String::from));
         if let Some(activity) = &self.activity {
             let bind = if *activity == Activity::Receive {
                 "--bind"
