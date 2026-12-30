@@ -1,0 +1,4 @@
+command = ["/usr/bin/halloy"]
+desktop = "org.squidowl.halloy"
+share = [".config/halloy", ".local/share/halloy"]
+network = "private"

@@ -1,0 +1,15 @@
+command = ["/usr/bin/protonplus"]
+desktop = "com.vysp3r.ProtonPlus"
+own = ["com.vysp3r.ProtonPlus"]
+network = "private"
+
+[bubblejail]
+systray = false
+
+[bubblejail.xdg_desktop_portal]
+# With this file, it thinks it's the Flatpak and looks for launchers elsewhere.
+add_flatpak_info = false
+
+[bubblejail.debug]
+# dconf isn't allowed in, so keep its settings in a file.
+raw_bwrap_args = ["--setenv", "GSETTINGS_BACKEND", "keyfile"]
