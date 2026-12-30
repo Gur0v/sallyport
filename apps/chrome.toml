@@ -1,0 +1,13 @@
+command = ["/usr/bin/google-chrome", "--password-store=kwallet6", "--no-default-browser-check"]
+desktop = "google-chrome"
+share = [
+    ".cache/google-chrome",
+    ".config/google-chrome",
+    ".local/share/pki",
+    "Documents",
+    "Downloads",
+    "Pictures",
+    "Videos",
+]
+own = ["org.mpris.MediaPlayer2.chromium.*"]
+wallet = true
