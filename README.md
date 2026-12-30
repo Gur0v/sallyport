@@ -1,20 +1,35 @@
 # sallyport
 
-I run my desktop apps in [bubblejail](https://github.com/igo95862/bubblejail) sandboxes. sallyport lets me describe each one in a few lines and takes care of the rest.
+Run desktop apps in [bubblejail](https://github.com/igo95862/bubblejail) sandboxes, with one short file per app.
 
-It also closes a hole. On Wayland, a sandboxed app can still ask KWin for things like your clipboard, your other windows or a fake keyboard. sallyport gives each app its own Wayland socket where those are hidden. If the compositor can't do that, the app doesn't start.
+On Wayland, a sandboxed app can still ask the compositor for your clipboard, your other windows or a fake keyboard. sallyport gives each app its own Wayland socket where those are hidden. If the compositor can't do that, the app doesn't start.
 
-## Setup
+## Features
 
-You need bubblejail, Rust 1.89 or newer and a compositor with `security-context-v1`, such as KWin or Sway.
+- Starts apps from the menu in their sandbox, with their links and files
+- Hides your home folder, except for what you share
+- Hides privileged Wayland interfaces
+- Tests from inside the sandbox what an app can reach
+- Can give an app its own network, or keep it out of Mullvad
+
+## Requirements
+
+- Linux with a compositor that supports `security-context-v1`, such as KWin or Sway
+- bubblejail (tested with 0.10.4)
+- Rust 1.89 or newer to build it
+- `notify-send` to see errors when you start apps from the menu
+- `slirp4netns` for `network = "private"`
+- Mullvad VPN for `skip_vpn`
+
+## Installation
 
 ```sh
 cargo install --git https://github.com/Gur0v/sallyport
 ```
 
-## Adding an app
+## Usage
 
-Put a file in `~/.config/sallyport`. This is my `mpv.toml`:
+Describe the app in `~/.config/sallyport/mpv.toml`:
 
 ```toml
 command = ["/usr/bin/mpv"]
@@ -22,45 +37,66 @@ desktop = "mpv"
 read = ["Downloads", "Music", "Pictures", "Videos"]
 ```
 
-Then run `sallyport sync`, and the menu entry opens mpv in its sandbox. To undo it, delete the file and sync again. My other apps are in [apps](apps).
+Then update the menu, so its entry opens the sandbox:
 
-`sallyport check mpv` shows what mpv can reach, tested from inside the sandbox:
-
-```
-network    yes
-screen     Wayland, only its own windows
-keyboards  no
-camera     no
-wallet     no
-files
-  read   ~/Music
-  read   ~/Videos
-  read   ~/Pictures
-  read   ~/Downloads
+```sh
+sallyport sync
 ```
 
-## Options
+Run `sync` again when you add, rename or remove an app, or when an update changes its menu entry.
 
-| Option | What it does |
+| Command | What it does |
 |---|---|
-| `command` | The program, plus any options it should always get |
-| `desktop` | Its menu entry in `/usr/share/applications`, without `.desktop` |
-| `share` | Folders in your home it can change |
-| `read` | Folders in your home it can only read |
-| `wallet` | Lets it use your password wallet |
-| `activity` | `"send"` lets it show what you're doing in Discord, `"receive"` is for Discord itself |
-| `offline` | No network |
-| `x11` | X11 instead of Wayland |
-| `own` | D-Bus names it can register |
-| `skip_vpn` | Starts it outside Mullvad |
-| `notification_clicks` | `false` for apps like Viber that open whenever you click on any notification |
-| `[bubblejail.NAME]` | Turns on any other bubblejail service |
+| `sallyport run APP [ARGS]` | Starts an app in its sandbox |
+| `sallyport check APP` | Shows what an app can reach, tested from inside |
+| `sallyport sync` | Makes the menu entries start the sandboxes |
 
-Every app gets sound, the GPU, notifications, a tray icon and file dialogs. Everything else in your home stays hidden.
+`sallyport check mpv` prints:
 
-## Good to know
+```
+mpv
+  Network     yes, including programs on localhost
+  Screen      only its own windows
+  Keyboard    only in its own windows
+  Camera      no
+  Sound       yes, including the microphone
+  Wallet      no
+  Can read    ~/Downloads
+              ~/Music
+              ~/Pictures
+              ~/Videos
+```
 
+## Configuration
+
+Only `command` is required. The [apps](apps) folder has the files I use, as examples.
+
+| Option | Default | What it does |
+|---|---|---|
+| `command` | | The program, plus any options it should always get |
+| `desktop` | | Its menu entry in `/usr/share/applications`, without `.desktop` |
+| `share` | `[]` | Folders in your home it can change |
+| `read` | `[]` | Folders in your home it can only read |
+| `network` | `"host"` | `"host"`, `"private"` for internet without your localhost, or `"none"` |
+| `skip_vpn` | `false` | Starts it outside Mullvad |
+| `wallet` | `false` | Lets it use your password wallet |
+| `x11` | `false` | X11 instead of Wayland |
+| `own` | `[]` | D-Bus names it can register, which some apps need for their tray icon |
+| `notification_clicks` | `true` | Tells it when you click a notification |
+| `activity` | | `"send"` lets it show what you're doing in Discord, `"receive"` is for Discord itself |
+| `[bubblejail.NAME]` | | Turns on another bubblejail service |
+
+## Limitations
+
+- With `network = "host"`, an app can reach every program that listens on localhost.
+- Every app gets sound, which includes the microphone, plus the GPU, notifications and the desktop portals for things like screen sharing.
+- Apps only see files in shared folders, even if you pick or drop one from somewhere else.
 - An app with `wallet` can read every password in it.
-- X11 apps can watch each other's windows and keys, so only use `x11` for apps that need it.
-- Sound includes the microphone.
-- Changes apply the next time the app starts.
+- X11 apps can watch each other's windows and keys.
+- Apps learn about clicks on all notifications, not just their own.
+- An app that's still running keeps its old settings. After you quit it, give it about five seconds.
+- Removing an app's file and running `sync` keeps its data, which is in `~/.local/share/bubblejail/instances`.
+
+## License
+
+[BSD 2-Clause](LICENSE)

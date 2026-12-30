@@ -1,4 +1,4 @@
-use crate::{Result, activity};
+use crate::{At, Result, activity};
 use std::path::{Component, Path, PathBuf};
 use std::{env, fs};
 use toml::{Table, Value, toml};
@@ -12,6 +12,17 @@ pub const INSIDE: &str = "/run/sallyport";
 pub enum Activity {
     Send,
     Receive,
+}
+
+#[derive(serde::Deserialize, Default, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Network {
+    /// The same network as everything else, which includes programs on localhost.
+    #[default]
+    Host,
+    /// Internet access from a network of its own.
+    Private,
+    None,
 }
 
 #[derive(serde::Deserialize)]
@@ -34,7 +45,7 @@ pub struct App {
     pub wallet: bool,
     pub activity: Option<Activity>,
     #[serde(default)]
-    pub offline: bool,
+    pub network: Network,
     #[serde(default)]
     pub x11: bool,
     #[serde(default)]
@@ -53,6 +64,14 @@ fn yes() -> bool {
 
 pub fn home() -> Result<PathBuf> {
     Ok(env::home_dir().ok_or("no home folder")?)
+}
+
+/// The path as people write it.
+pub fn short(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
 }
 
 fn xdg(var: &str, default: &str) -> Result<PathBuf> {
@@ -82,12 +101,15 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 pub fn load(name: &str) -> Result<App> {
+    load_from(&dir()?, name)
+}
+
+pub fn load_from(dir: &Path, name: &str) -> Result<App> {
     if !valid_name(name) {
-        return Err(format!("{name}: app names are letters, digits, - and _").into());
+        return Err(format!("\"{name}\" isn't a valid app name, use letters, digits, - and _").into());
     }
-    let path = dir()?.join(name).with_extension("toml");
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse(&text).map_err(|e| format!("{}: {e}", path.display()).into())
+    let path = dir.join(name).with_extension("toml");
+    parse(&fs::read_to_string(&path).at(&path)?).map_err(|e| format!("{}: {e}", path.display()).into())
 }
 
 fn parse(text: &str) -> Result<App> {
@@ -99,6 +121,21 @@ fn parse(text: &str) -> Result<App> {
         let mut parts = Path::new(path).components().peekable();
         if parts.peek().is_none() || !parts.all(|part| matches!(part, Component::Normal(_))) {
             return Err(format!("\"{path}\" has to be a path inside the home folder").into());
+        }
+    }
+    if app.desktop.as_ref().is_some_and(|desktop| desktop.contains('/')) {
+        return Err("desktop is a name, not a path".into());
+    }
+    // Set twice, one of them could undo what the other one restricts.
+    for (service, option) in [
+        ("network", "network"),
+        ("pasta_network", "network"),
+        ("slirp4netns", "network"),
+        ("wayland", "x11"),
+        ("x11", "x11"),
+    ] {
+        if app.bubblejail.contains_key(service) {
+            return Err(format!("use the {option} option instead of [bubblejail.{service}]").into());
         }
     }
     Ok(app)
@@ -126,14 +163,18 @@ impl App {
                 .into_string()
                 .map_err(|p| format!("{p:?} is not UTF-8"))
         };
-        // A read path that doesn't exist would stop bwrap from starting.
-        let read = self.read.iter().map(|p| home.join(p)).filter(|p| p.exists());
-        let read = read.map(text).collect::<std::result::Result<Vec<_>, _>>()?;
+        let paths = |list: &[String]| {
+            // A path that doesn't exist would stop bwrap from starting.
+            let paths = list.iter().map(|p| home.join(p)).filter(|p| p.exists());
+            paths.map(text).collect::<std::result::Result<Vec<_>, _>>()
+        };
 
         let mut dbus: Vec<String> = [
             // xdg-open and gdbus look at the portal before they call it.
             "Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop",
-            // Dropped files arrive through the document portal.
+            // GLib asks for a proxy before every connection, and gives up without an answer.
+            "Desktop=org.freedesktop.portal.ProxyResolver.*@/org/freedesktop/portal/desktop",
+            // Dropped files arrive through this one.
             "Documents=org.freedesktop.portal.FileTransfer.*@/org/freedesktop/portal/documents",
             "Documents=org.freedesktop.DBus.Properties.*@/org/freedesktop/portal/documents",
             "Documents=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/documents",
@@ -144,8 +185,11 @@ impl App {
         if self.notification_clicks {
             dbus.extend(
                 [
-                    "org.freedesktop.Notifications=*@/org/freedesktop/Notifications",
-                    "org.freedesktop.portal.Desktop=org.freedesktop.portal.Notification.*@/org/freedesktop/portal/desktop",
+                    // Every app gets these for all notifications, so leave out NotificationReplied with its text.
+                    "org.freedesktop.Notifications=org.freedesktop.Notifications.ActionInvoked@/org/freedesktop/Notifications",
+                    "org.freedesktop.Notifications=org.freedesktop.Notifications.ActivationToken@/org/freedesktop/Notifications",
+                    "org.freedesktop.Notifications=org.freedesktop.Notifications.NotificationClosed@/org/freedesktop/Notifications",
+                    "org.freedesktop.portal.Desktop=org.freedesktop.portal.Notification.ActionInvoked@/org/freedesktop/portal/desktop",
                 ]
                 .map(|rule| format!("--broadcast={rule}")),
             );
@@ -178,11 +222,16 @@ impl App {
             services.insert(service.into(), Table::from_iter(options).into());
         };
         add(if self.x11 { "x11" } else { "wayland" }, vec![]);
-        if !self.offline {
-            add("network", vec![]);
+        match self.network {
+            Network::Host => add("network", vec![]),
+            Network::Private => add("slirp4netns", vec![]),
+            Network::None => {}
         }
-        add("home_share", vec![("home_paths", self.share.clone())]);
-        add("root_share", vec![("read_only_paths", read)]);
+        // bubblejail sorts these, so a folder can have other access than the one around it.
+        add(
+            "root_share",
+            vec![("paths", paths(&self.share)?), ("read_only_paths", paths(&self.read)?)],
+        );
         add(
             "debug",
             vec![("raw_bwrap_args", bwrap), ("raw_dbus_session_args", dbus)],
@@ -228,14 +277,19 @@ mod tests {
 
     #[test]
     fn options() {
-        let s = services(
-            "command = ['x']\nx11 = true\noffline = true\nwallet = true\nown = ['a.b']\nshare = ['Downloads']",
-        );
+        let s = services("command = ['x']\nx11 = true\nnetwork = 'none'\nwallet = true\nown = ['a.b']");
         assert!(s.contains_key("x11") && !s.contains_key("wayland") && !s.contains_key("network"));
         assert!(s["debug"].to_string().contains("--talk=org.freedesktop.secrets"));
         assert!(s["debug"].to_string().contains("--talk=org.kde.kwalletd6"));
         assert!(s["debug"].to_string().contains("--own=a.b"));
-        assert_eq!(s["home_share"]["home_paths"][0].as_str(), Some("Downloads"));
+        let s = services("command = ['x']\nnetwork = 'private'");
+        assert!(s.contains_key("slirp4netns") && !s.contains_key("network"));
+    }
+
+    #[test]
+    fn replies_to_notifications_stay_private() {
+        let rules = services("command = ['x']")["debug"]["raw_dbus_session_args"].to_string();
+        assert!(!rules.contains("Notifications=*") && !rules.contains("Replied"));
     }
 
     #[test]
@@ -271,6 +325,9 @@ mod tests {
             "command = ['x']\nshare = ['.']",
             "command = ['x']\nshare = ['../other']",
             "command = ['x']\nread = ['/etc']",
+            "command = ['x']\ndesktop = '../x'",
+            "command = ['x']\nx11 = true\n[bubblejail.wayland]",
+            "command = ['x']\nnetwork = 'none'\n[bubblejail.network]",
         ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
