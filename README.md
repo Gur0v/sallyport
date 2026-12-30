@@ -84,7 +84,7 @@ Only `command` is required. The [apps](apps) folder has the files I use, as exam
 | `own` | `[]` | D-Bus names it can register, which some apps need for their tray icon |
 | `notification_clicks` | `true` | Tells it when you click a notification |
 | `activity` | | `"send"` lets it show what you're doing in Discord, `"receive"` is for Discord itself |
-| `[bubblejail.NAME]` | | Turns on another bubblejail service |
+| `[bubblejail.NAME]` | | Turns on another bubblejail service, or `NAME = false` under `[bubblejail]` turns one off |
 
 ## Limitations
 

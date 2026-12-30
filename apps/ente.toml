@@ -4,3 +4,10 @@ share = [".cache/io.ente.auth", ".local/share/io.ente.auth", "Downloads"]
 own = ["io.ente.auth"]
 wallet = true
 network = "private"
+
+[bubblejail]
+systray = false
+
+[bubblejail.xdg_desktop_portal]
+# With this file, libsecret looks for passwords in a portal instead of the wallet.
+add_flatpak_info = false

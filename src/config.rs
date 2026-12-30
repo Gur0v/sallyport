@@ -237,6 +237,7 @@ impl App {
             vec![("raw_bwrap_args", bwrap), ("raw_dbus_session_args", dbus)],
         );
         merge(&mut services, self.bubblejail.clone());
+        services.retain(|_, service| service.as_bool() != Some(false));
         Ok(services)
     }
 }
@@ -314,6 +315,8 @@ mod tests {
         assert!(s.contains_key("v4l"));
         let args = s["debug"]["raw_bwrap_args"].as_array().unwrap();
         assert!(args.len() > 1 && args.last().unwrap().as_str() == Some("--a"));
+        assert!(s.contains_key("systray"));
+        assert!(!services("command = ['x']\n[bubblejail]\nsystray = false").contains_key("systray"));
     }
 
     #[test]
