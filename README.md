@@ -53,6 +53,7 @@ files
 | `x11` | X11 instead of Wayland |
 | `own` | D-Bus names it can register |
 | `skip_vpn` | Starts it outside Mullvad |
+| `notification_clicks` | `false` for apps like Viber that open whenever you click on any notification |
 | `[bubblejail.NAME]` | Turns on any other bubblejail service |
 
 Every app gets sound, the GPU, notifications, a tray icon and file dialogs. Everything else in your home stays hidden.

@@ -2,6 +2,8 @@ command = ["/opt/viber/Viber"]
 desktop = "viber"
 share = ["Documents/ViberDownloads"]
 skip_vpn = true
+# Viber opens its window when you click on any app's notification.
+notification_clicks = false
 # It still gets online, but through a network of its own that hides programs only listening on localhost.
 offline = true
 

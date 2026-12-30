@@ -39,9 +39,16 @@ pub struct App {
     pub x11: bool,
     #[serde(default)]
     pub skip_vpn: bool,
+    /// Tells the app about clicks on notifications, including those of other apps.
+    #[serde(default = "yes")]
+    pub notification_clicks: bool,
     /// Extra bubblejail services.
     #[serde(default)]
     pub bubblejail: Table,
+}
+
+fn yes() -> bool {
+    true
 }
 
 pub fn home() -> Result<PathBuf> {
@@ -134,13 +141,15 @@ impl App {
         .map(|rule| format!("--call=org.freedesktop.portal.{rule}"))
         .into();
         // Clicks on a notification come back as signals, which bubblejail doesn't let in.
-        dbus.extend(
-            [
-                "org.freedesktop.Notifications=*@/org/freedesktop/Notifications",
-                "org.freedesktop.portal.Desktop=org.freedesktop.portal.Notification.*@/org/freedesktop/portal/desktop",
-            ]
-            .map(|rule| format!("--broadcast={rule}")),
-        );
+        if self.notification_clicks {
+            dbus.extend(
+                [
+                    "org.freedesktop.Notifications=*@/org/freedesktop/Notifications",
+                    "org.freedesktop.portal.Desktop=org.freedesktop.portal.Notification.*@/org/freedesktop/portal/desktop",
+                ]
+                .map(|rule| format!("--broadcast={rule}")),
+            );
+        }
         dbus.extend(self.own.iter().map(|name| format!("--own={name}")));
         if self.wallet {
             dbus.extend(["org.freedesktop.secrets", "org.kde.kwalletd6"].map(|name| format!("--talk={name}")));
@@ -225,6 +234,13 @@ mod tests {
         assert!(s["debug"].to_string().contains("--talk=org.kde.kwalletd6"));
         assert!(s["debug"].to_string().contains("--own=a.b"));
         assert_eq!(s["home_share"]["home_paths"][0].as_str(), Some("Downloads"));
+    }
+
+    #[test]
+    fn notification_clicks_can_be_turned_off() {
+        let dbus = |text| services(text)["debug"]["raw_dbus_session_args"].to_string();
+        assert!(dbus("command = ['x']").contains("--broadcast=org.freedesktop.portal.Desktop"));
+        assert!(!dbus("command = ['x']\nnotification_clicks = false").contains("--broadcast"));
     }
 
     #[test]
