@@ -1,0 +1,11 @@
+command = ["/opt/viber/Viber"]
+desktop = "viber"
+share = ["Documents/ViberDownloads"]
+skip_vpn = true
+# It still gets online, but through a network of its own that hides programs only listening on localhost.
+offline = true
+
+[bubblejail.slirp4netns]
+
+[bubblejail.xdg_desktop_portal]
+global_shortcuts = false
