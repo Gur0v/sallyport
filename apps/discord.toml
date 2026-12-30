@@ -8,3 +8,7 @@ skip_vpn = true
 activity = "receive"
 
 [bubblejail.pipewire]
+
+[bubblejail.root_share]
+# GStreamer looks here for the graphics card, without it videos stutter.
+read_only_paths = ["/sys/class/drm"]
