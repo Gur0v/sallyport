@@ -1,10 +1,18 @@
-use crate::Result;
+use crate::{Result, activity};
 use std::path::{Component, Path, PathBuf};
 use std::{env, fs};
 use toml::{Table, Value, toml};
 
 /// Where the sandbox sees this program, so `check` can test from inside.
 pub const INSIDE: &str = "/run/sallyport";
+
+/// What the app does with Discord activities, such as the song that's playing.
+#[derive(serde::Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Activity {
+    Send,
+    Receive,
+}
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +32,7 @@ pub struct App {
     pub own: Vec<String>,
     #[serde(default)]
     pub wallet: bool,
+    pub activity: Option<Activity>,
     #[serde(default)]
     pub offline: bool,
     #[serde(default)]
@@ -134,9 +143,18 @@ impl App {
         // xdg-open looks for this file here, bubblejail only puts it in /.
         let marker = text(runtime.join("flatpak-info"))?;
         let exe = text(exe.into())?;
-        let bwrap = ["--ro-bind", &exe, INSIDE, "--symlink", "/.flatpak-info", &marker]
+        let mut bwrap = ["--ro-bind", &exe, INSIDE, "--symlink", "/.flatpak-info", &marker]
             .map(String::from)
             .to_vec();
+        if let Some(activity) = &self.activity {
+            let bind = if *activity == Activity::Receive {
+                "--bind"
+            } else {
+                "--ro-bind"
+            };
+            let dir = text(activity::dir(runtime))?;
+            bwrap.extend([bind.into(), dir.clone(), dir]);
+        }
 
         let mut add = |service: &str, options: Vec<(&str, Vec<String>)>| {
             let options = options.into_iter().map(|(key, list)| (key.into(), list.into()));
@@ -201,6 +219,15 @@ mod tests {
         assert!(s["debug"].to_string().contains("--talk=org.kde.kwalletd6"));
         assert!(s["debug"].to_string().contains("--own=a.b"));
         assert_eq!(s["home_share"]["home_paths"][0].as_str(), Some("Downloads"));
+    }
+
+    #[test]
+    fn only_discord_can_change_the_activity_folder() {
+        let bwrap = |text| services(text)["debug"]["raw_bwrap_args"].to_string();
+        assert!(!bwrap("command = ['x']").contains("Discord"));
+        let dir = "\"/run/user/1/app/com.discordapp.Discord\"";
+        assert!(bwrap("command = ['x']\nactivity = 'send'").contains(&format!("\"--ro-bind\", {dir}, {dir}")));
+        assert!(bwrap("command = ['x']\nactivity = 'receive'").contains(&format!("\"--bind\", {dir}, {dir}")));
     }
 
     #[test]

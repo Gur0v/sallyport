@@ -3,5 +3,6 @@ desktop = "discord"
 share = [".config/discord", "Documents", "Downloads", "Pictures", "Videos"]
 wallet = true
 skip_vpn = true
+activity = "receive"
 
 [bubblejail.pipewire]

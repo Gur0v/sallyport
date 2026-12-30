@@ -1,5 +1,5 @@
-use crate::config::{self, App};
-use crate::{Result, wayland};
+use crate::config::{self, Activity, App, INSIDE};
+use crate::{Result, activity, wayland};
 use rustix::io::{FdFlags, fcntl_setfd};
 use std::fs::{self, DirBuilder, File};
 use std::os::unix::{fs::DirBuilderExt, net::UnixStream, process::CommandExt};
@@ -13,6 +13,9 @@ const HEADER: &str = "# Written by sallyport, changes will be lost.\n";
 pub fn run(name: &str, args: &[&str]) -> Result<u8> {
     let app = config::load(name)?;
     let mut command = app.command.clone();
+    if app.activity == Some(Activity::Receive) {
+        command.splice(0..0, [INSIDE.into(), "receive".into()]);
+    }
     for arg in args {
         // The sandbox starts in another folder, so relative paths would break.
         command.push(match Path::new(arg).exists() {
@@ -86,11 +89,13 @@ fn write_services(name: &str, app: &App) -> Result<()> {
     if file.exists() && !fs::read_to_string(&file)?.starts_with(HEADER) {
         return Err(format!("{} wasn't written by sallyport, move it away first", file.display()).into());
     }
-    let services = app.services(&home, &config::runtime()?, &env::current_exe()?)?;
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(instance.join("home"))?;
+    let runtime = config::runtime()?;
+    let services = app.services(&home, &runtime, &env::current_exe()?)?;
+    let mut private = DirBuilder::new();
+    private.recursive(true).mode(0o700).create(instance.join("home"))?;
+    if app.activity.is_some() {
+        private.create(activity::dir(&runtime))?;
+    }
     for path in &app.share {
         let path = home.join(path);
         if !path.exists() {

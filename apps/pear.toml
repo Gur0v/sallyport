@@ -1,6 +1,7 @@
 command = ["/opt/YouTube Music/youtube-music"]
 desktop = "com.github.th-ch.youtube-music"
 share = [".config/YouTube Music"]
+activity = "send"
 
 [bubblejail.mpris]
 player_name = "YoutubeMusic"

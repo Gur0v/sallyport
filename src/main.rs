@@ -1,3 +1,4 @@
+mod activity;
 mod check;
 mod config;
 mod menu;
@@ -23,6 +24,8 @@ fn main() -> ExitCode {
         ["run", app, rest @ ..] => run::run(app, rest),
         ["check", app] => check::check(app),
         ["probe"] => check::probe(),
+        ["receive", command @ ..] => activity::receive(command),
+        ["relay"] => activity::relay(),
         ["sync"] => menu::sync(),
         ["help" | "-h" | "--help"] => {
             println!("{HELP}");

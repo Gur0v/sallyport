@@ -48,6 +48,7 @@ files
 | `share` | Folders in your home it can change |
 | `read` | Folders in your home it can only read |
 | `wallet` | Lets it use your password wallet |
+| `activity` | `"send"` lets it show what you're doing in Discord, `"receive"` is for Discord itself |
 | `offline` | No network |
 | `x11` | X11 instead of Wayland |
 | `own` | D-Bus names it can register |

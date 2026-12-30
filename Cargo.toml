@@ -7,7 +7,7 @@ description = "Starts desktop apps in bubblejail sandboxes from one short file p
 repository = "https://github.com/Gur0v/sallyport"
 
 [dependencies]
-rustix = "1"
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 wayland-client = "0.31"
