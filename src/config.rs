@@ -134,7 +134,13 @@ impl App {
         .map(|rule| format!("--call=org.freedesktop.portal.{rule}"))
         .into();
         // Clicks on a notification come back as signals, which bubblejail doesn't let in.
-        dbus.push("--broadcast=org.freedesktop.Notifications=*@/org/freedesktop/Notifications".into());
+        dbus.extend(
+            [
+                "org.freedesktop.Notifications=*@/org/freedesktop/Notifications",
+                "org.freedesktop.portal.Desktop=org.freedesktop.portal.Notification.*@/org/freedesktop/portal/desktop",
+            ]
+            .map(|rule| format!("--broadcast={rule}")),
+        );
         dbus.extend(self.own.iter().map(|name| format!("--own={name}")));
         if self.wallet {
             dbus.extend(["org.freedesktop.secrets", "org.kde.kwalletd6"].map(|name| format!("--talk={name}")));
