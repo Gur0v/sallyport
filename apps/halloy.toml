@@ -1,4 +1,7 @@
 command = ["/usr/bin/halloy"]
 desktop = "org.squidowl.halloy"
 share = [".config/halloy", ".local/share/halloy"]
+# On Wayland it can only paste through an interface the sandbox blocks.
+x11 = true
 network = "private"
+skip_vpn = true
