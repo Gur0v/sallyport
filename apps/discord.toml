@@ -1,6 +1,8 @@
 command = ["/usr/bin/discord"]
 desktop = "discord"
 share = [".config/discord", "Documents", "Downloads", "Pictures", "Videos"]
+# The tray icon, it doesn't show up without this name.
+own = ["org.kde.StatusNotifierItem-2-1"]
 wallet = true
 skip_vpn = true
 activity = "receive"
