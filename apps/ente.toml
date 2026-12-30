@@ -1,0 +1,5 @@
+command = ["/usr/bin/enteauth"]
+desktop = "enteauth"
+share = [".cache/io.ente.auth", ".local/share/io.ente.auth", "Downloads"]
+own = ["io.ente.auth"]
+wallet = true
