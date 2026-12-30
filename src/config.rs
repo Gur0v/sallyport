@@ -126,7 +126,7 @@ impl App {
         .into();
         dbus.extend(self.own.iter().map(|name| format!("--own={name}")));
         if self.wallet {
-            dbus.push("--talk=org.freedesktop.secrets".into());
+            dbus.extend(["org.freedesktop.secrets", "org.kde.kwalletd6"].map(|name| format!("--talk={name}")));
         }
 
         // xdg-open looks for this file here, bubblejail only puts it in /.
@@ -186,7 +186,7 @@ mod tests {
             assert!(!s.contains_key(service), "{service}");
         }
         assert!(s.contains_key("wayland") && s.contains_key("network"));
-        assert!(!s["debug"].to_string().contains("secrets"));
+        assert!(!s["debug"].to_string().contains("--talk"));
     }
 
     #[test]
@@ -196,6 +196,7 @@ mod tests {
         );
         assert!(s.contains_key("x11") && !s.contains_key("wayland") && !s.contains_key("network"));
         assert!(s["debug"].to_string().contains("--talk=org.freedesktop.secrets"));
+        assert!(s["debug"].to_string().contains("--talk=org.kde.kwalletd6"));
         assert!(s["debug"].to_string().contains("--own=a.b"));
         assert_eq!(s["home_share"]["home_paths"][0].as_str(), Some("Downloads"));
     }
