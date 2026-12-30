@@ -73,7 +73,8 @@ pub fn start(name: &str, app: &App, command: &[String], wait: bool) -> Result<u8
     }
     let socket = dir.join(format!("{name}.wayland"));
     // The compositor closes the socket once nobody holds this anymore.
-    let alive = wayland::restrict(&socket, name)?;
+    // KWin finds the window's icon by this name.
+    let alive = wayland::restrict(&socket, app.desktop.as_deref().unwrap_or(name))?;
     fcntl_setfd(&alive, FdFlags::empty())?;
     Err(bubblejail.env("WAYLAND_DISPLAY", socket).exec().into())
 }
