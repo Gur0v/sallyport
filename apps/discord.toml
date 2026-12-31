@@ -12,3 +12,7 @@ activity = "receive"
 [bubblejail.root_share]
 # GStreamer looks here for the graphics card, without it videos stutter.
 read_only_paths = ["/sys/class/drm"]
+
+[bubblejail.xdg_desktop_portal]
+# With this file, it thinks it has no access to the microphone.
+add_flatpak_info = false
