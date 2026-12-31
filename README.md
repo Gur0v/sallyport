@@ -97,6 +97,10 @@ Only `command` is required. The [apps](apps) folder has the files I use, as exam
 - An app that's still running keeps its old settings. After you quit it, give it about five seconds.
 - Removing an app's file and running `sync` keeps its data, which is in `~/.local/share/bubblejail/instances`.
 
+## Why the name?
+
+It's a dumb name, I know. A sally port is a small guarded gate in a castle or prison wall, and sallyport decides what gets in and out of the bubblejail.
+
 ## License
 
 [BSD 2-Clause](LICENSE)
