@@ -1,4 +1,4 @@
-use crate::config::{self, Activity, App, INSIDE};
+use crate::config::{self, Activity, App, INSIDE, Network};
 use crate::{At, Result, activity, reason, wayland};
 use rustix::io::{FdFlags, fcntl_setfd};
 use std::fs::{self, DirBuilder, File};
@@ -117,7 +117,17 @@ pub fn start(name: &str, app: &App, command: &[String], wait: bool) -> Result<Sa
     if wait {
         bubblejail.arg("--wait");
     }
-    bubblejail.arg(name).args(command);
+    let resolv = dir.join("resolv.conf");
+    let inside = Path::new("/run/systemd/resolve/stub-resolv.conf");
+    if app.network == Network::Private && fs::canonicalize("/etc/resolv.conf").is_ok_and(|real| real == inside) {
+        // bubblejail puts a deleted file here, which containers inside the sandbox, like Steam's, can't mount.
+        // Nothing can be mounted over it either, so replace the whole folder.
+        bubblejail.args(["--debug-bwrap-args", "tmpfs", "/run/systemd/resolve"]);
+        bubblejail
+            .args(["--debug-bwrap-args", "ro-bind"])
+            .args([&*resolv, inside]);
+    }
+    bubblejail.arg("--").arg(name).args(command);
 
     let lock = dir.join(format!("{name}.lock"));
     let lock = File::create(&lock).at(&lock)?;
@@ -144,6 +154,8 @@ pub fn start(name: &str, app: &App, command: &[String], wait: bool) -> Result<Sa
         fs::remove_dir_all(&leftovers).at(&leftovers)?;
     }
 
+    // slirp4netns answers DNS here.
+    fs::write(&resolv, "nameserver 10.0.2.3\n").at(&resolv)?;
     let instances = config::data()?.join("bubblejail/instances");
     write_services(&instances.join(name), app, &config::home()?, &runtime)?;
     fcntl_setfd(&lock, FdFlags::empty())?;
