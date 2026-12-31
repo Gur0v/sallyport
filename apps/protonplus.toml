@@ -1,5 +1,6 @@
 command = ["/usr/bin/protonplus"]
 desktop = "com.vysp3r.ProtonPlus"
+share = [".local/share/Steam"]
 own = ["com.vysp3r.ProtonPlus"]
 network = "private"
 

@@ -1,0 +1,21 @@
+command = ["/usr/bin/steam"]
+desktop = "steam"
+share = [".local/share/Steam"]
+# For starting games.
+own = ["com.steampowered.*"]
+network = "private"
+skip_vpn = true
+notification_clicks = false
+x11 = true
+
+[bubblejail]
+notify = false
+
+[bubblejail.joystick]
+
+[bubblejail.xdg_desktop_portal]
+# With this file, it thinks it's the Flatpak and can't start games.
+add_flatpak_info = false
+global_shortcuts = false
+notification = false
+screen_cast = false
