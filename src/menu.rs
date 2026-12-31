@@ -128,14 +128,25 @@ fn rewrite(text: &str, program: &str, run: &str, mark: &str) -> Result<String> {
             .split_once('=')
             .map_or(("", ""), |(key, value)| (key.trim(), value.trim()));
         if key == "Exec" {
-            let (first, rest) = match value.strip_prefix('"') {
+            // Some entries set variables first, like "env A=1 app".
+            let mut command = value;
+            if let Some(mut words) = value.strip_prefix("env ") {
+                while let Some((word, rest)) = words.split_once(' ')
+                    && word.contains('=')
+                {
+                    words = rest;
+                }
+                command = words;
+            }
+            let env = &value[..value.len() - command.len()];
+            let (first, rest) = match command.strip_prefix('"') {
                 Some(quoted) => quoted.split_once('"').ok_or("unclosed quote in Exec")?,
-                None => value.split_at(value.find(' ').unwrap_or(value.len())),
+                None => command.split_at(command.find(' ').unwrap_or(command.len())),
             };
             if Path::new(first).file_name() != Path::new(program).file_name() {
                 return Err(format!("it starts {first}, not {program}").into());
             }
-            out += &format!("Exec={run}{rest}\n");
+            out += &format!("Exec={env}{run}{rest}\n");
             found = true;
         } else if key != "DBusActivatable" {
             // D-Bus would start the app without the sandbox.
@@ -160,7 +171,11 @@ mod tests {
         let entry = "[Desktop Entry]\nName=A\nDBusActivatable=true\nExec=\"/opt/A B/app\" %U\n[Desktop Action x]\nExec = app --new\n";
         let expected = "[Desktop Entry]\nM\nName=A\nExec=S run a %U\n[Desktop Action x]\nExec=S run a --new\n";
         assert_eq!(rewrite(entry, "/opt/A B/app", "S run a", "M").unwrap(), expected);
-        assert!(rewrite("Exec=env A=1 app", "/usr/bin/app", "S", "M").is_err());
+        assert_eq!(
+            rewrite("Exec=env A=1 B=2 app -- %U", "/usr/bin/app", "S", "M").unwrap(),
+            "Exec=env A=1 B=2 S -- %U\n"
+        );
+        assert!(rewrite("Exec=env A=1 other", "/usr/bin/app", "S", "M").is_err());
         assert!(rewrite("[Desktop Entry]\nName=A", "/usr/bin/app", "S", "M").is_err());
     }
 
