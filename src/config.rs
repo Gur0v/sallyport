@@ -174,6 +174,9 @@ impl App {
             "Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop",
             // GLib asks for a proxy before every connection, and gives up without an answer.
             "Desktop=org.freedesktop.portal.ProxyResolver.*@/org/freedesktop/portal/desktop",
+            // Without these an app can block sleep or share the screen, but never stop doing it.
+            "Desktop=org.freedesktop.portal.Request.Close@/org/freedesktop/portal/desktop/request/*",
+            "Desktop=org.freedesktop.portal.Session.Close@/org/freedesktop/portal/desktop/session/*",
             // Dropped files arrive through this one.
             "Documents=org.freedesktop.portal.FileTransfer.*@/org/freedesktop/portal/documents",
             "Documents=org.freedesktop.DBus.Properties.*@/org/freedesktop/portal/documents",
