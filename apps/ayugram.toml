@@ -1,0 +1,5 @@
+command = ["/usr/bin/AyuGram"]
+desktop = "com.ayugram.desktop"
+share = [".local/share/AyuGramDesktop", "Downloads"]
+read = ["Documents", "Music", "Pictures", "Videos"]
+network = "private"
