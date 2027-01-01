@@ -1,4 +1,5 @@
 command = ["/usr/bin/prismlauncher"]
 desktop = "org.prismlauncher.PrismLauncher"
 share = ["Downloads"]
+skip_vpn = true
 x11 = true
