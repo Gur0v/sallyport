@@ -202,10 +202,10 @@ impl App {
             dbus.extend(["org.freedesktop.secrets", "org.kde.kwalletd6"].map(|name| format!("--talk={name}")));
         }
 
-        // xdg-open looks for this file here, bubblejail only puts it in /.
+        // xdg-open only asks the portal if this file exists, any file will do. Discord can't have /.flatpak-info.
         let marker = text(runtime.join("flatpak-info"))?;
         let exe = text(exe.into())?;
-        let mut bwrap = ["--ro-bind", &exe, INSIDE, "--symlink", "/.flatpak-info", &marker]
+        let mut bwrap = ["--ro-bind", &exe, INSIDE, "--symlink", INSIDE, &marker]
             .map(String::from)
             .to_vec();
         // GLib reads bubblejail's empty /.flatpak-info as "no network", so have it look for itself.
